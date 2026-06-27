@@ -1,0 +1,4 @@
+﻿# nao publicar dados pessoais / backups
+*.json
+backup*
+Nossa Obra*.xls

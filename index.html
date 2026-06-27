@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f766e">
+<title>Nossa Obra · Controle de Gastos</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --bg-soft:#111c30;
+    --card:#16223a;
+    --card-2:#1b2a47;
+    --line:#26375a;
+    --txt:#eef3fb;
+    --txt-soft:#9fb0cc;
+    --brand:#14b8a6;
+    --brand-2:#0d9488;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+    /* cores por categoria */
+    --c-impostos:#f59e0b;
+    --c-projeto:#8b5cf6;
+    --c-materiais:#14b8a6;
+    --c-eletrico:#eab308;
+    --c-hidraulico:#3b82f6;
+    --c-acabamento:#ec4899;
+    --c-outros:#94a3b8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1200px 600px at 80% -10%,#16304a 0%,transparent 55%),var(--bg);
+    color:var(--txt);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:18px 16px 120px}
+
+  /* Cabeçalho */
+  header.top{
+    display:flex;align-items:center;gap:14px;margin:6px 4px 18px;
+  }
+  .logo{
+    width:52px;height:52px;border-radius:16px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));
+    display:grid;place-items:center;font-size:26px;box-shadow:var(--shadow);
+  }
+  header.top h1{font-size:20px;margin:0;line-height:1.1}
+  header.top p{margin:3px 0 0;color:var(--txt-soft);font-size:13px}
+
+  /* Card total geral */
+  .hero{
+    background:linear-gradient(135deg,var(--brand-2),#0e7490);
+    border-radius:22px;padding:22px;box-shadow:var(--shadow);
+    position:relative;overflow:hidden;margin-bottom:18px;
+  }
+  .hero::after{content:"🏗️";position:absolute;right:-6px;bottom:-14px;font-size:120px;opacity:.12}
+  .hero .label{font-size:13px;color:#d6fff7;letter-spacing:.3px;text-transform:uppercase;font-weight:600}
+  .hero .total{font-size:40px;font-weight:800;margin-top:6px;letter-spacing:-1px}
+  .hero .sub{margin-top:8px;color:#c8fff5;font-size:13px}
+
+  /* Grid de categorias */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+  .cat-card{
+    background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:14px;cursor:pointer;transition:.15s transform,.15s border-color;
+    display:flex;flex-direction:column;gap:8px;min-height:118px;
+  }
+  .cat-card:hover{transform:translateY(-2px)}
+  .cat-card.active{border-color:var(--brand)}
+  .cat-card .ic{
+    width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:21px;
+  }
+  .cat-card .nm{font-size:13px;color:var(--txt-soft);line-height:1.2;font-weight:600}
+  .cat-card .vl{font-size:18px;font-weight:800;letter-spacing:-.5px}
+  .cat-card .pc{font-size:11px;color:var(--txt-soft)}
+
+  /* Subcategorias de materiais */
+  .sub-wrap{
+    background:var(--bg-soft);border:1px solid var(--line);border-radius:18px;
+    padding:14px;margin-bottom:18px;display:none;
+  }
+  .sub-wrap.show{display:block}
+  .sub-wrap h3{margin:2px 4px 12px;font-size:14px;color:var(--txt-soft);display:flex;align-items:center;gap:8px}
+  .subs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .sub-card{
+    background:var(--card-2);border:1px solid var(--line);border-radius:14px;padding:12px 10px;text-align:center;
+  }
+  .sub-card .ic{font-size:22px}
+  .sub-card .nm{font-size:11px;color:var(--txt-soft);margin-top:5px;font-weight:600}
+  .sub-card .vl{font-size:14px;font-weight:700;margin-top:3px}
+
+  /* Barra de seção */
+  .sec-head{display:flex;align-items:center;justify-content:space-between;margin:8px 4px 12px}
+  .sec-head h2{font-size:16px;margin:0}
+  .sec-head .count{color:var(--txt-soft);font-size:13px}
+
+  /* Lista de lançamentos */
+  .list{display:flex;flex-direction:column;gap:10px}
+  .item{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:12px 14px;display:flex;align-items:center;gap:12px;
+  }
+  .item .dot{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:0 0 auto}
+  .item .info{flex:1;min-width:0}
+  .item .info .d{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .info .m{font-size:12px;color:var(--txt-soft);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
+  .tag{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--card-2)}
+  .item .val{font-weight:800;font-size:16px;white-space:nowrap}
+  .item .del{
+    background:transparent;border:none;color:var(--txt-soft);font-size:18px;cursor:pointer;
+    width:30px;height:30px;border-radius:8px;flex:0 0 auto;
+  }
+  .item .del:hover{background:#3a1d24;color:#ff8a9b}
+
+  .empty{text-align:center;color:var(--txt-soft);padding:40px 20px}
+  .empty .big{font-size:46px;margin-bottom:8px}
+
+  /* Botão flutuante */
+  .fab{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:40;
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;border:none;
+    padding:15px 26px;border-radius:999px;font-size:16px;font-weight:700;cursor:pointer;
+    box-shadow:0 12px 28px rgba(20,184,166,.45);display:flex;align-items:center;gap:8px;
+  }
+  .fab:active{transform:translateX(-50%) scale(.97)}
+
+  /* Modal */
+  .overlay{
+    position:fixed;inset:0;background:rgba(4,8,15,.72);backdrop-filter:blur(3px);
+    display:none;align-items:flex-end;justify-content:center;z-index:50;
+  }
+  .overlay.show{display:flex}
+  .sheet{
+    background:var(--bg-soft);width:100%;max-width:520px;border-radius:24px 24px 0 0;
+    border:1px solid var(--line);border-bottom:none;padding:20px 18px calc(20px + env(safe-area-inset-bottom));
+    box-shadow:var(--shadow);max-height:92vh;overflow:auto;
+    animation:up .25s ease;
+  }
+  @media(min-width:560px){.overlay{align-items:center}.sheet{border-radius:24px;border-bottom:1px solid var(--line)}}
+  @keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:translateY(0);opacity:1}}
+  .sheet h2{margin:2px 2px 16px;font-size:19px}
+  label.fld{display:block;margin-bottom:14px}
+  label.fld .lb{font-size:13px;color:var(--txt-soft);margin-bottom:6px;display:block;font-weight:600}
+  input,select{
+    width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);
+    padding:13px 14px;border-radius:13px;font-size:16px;outline:none;font-family:inherit;
+  }
+  input:focus,select:focus{border-color:var(--brand)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{
+    flex:1;min-width:calc(50% - 4px);border:1px solid var(--line);background:var(--card);
+    border-radius:13px;padding:11px 10px;cursor:pointer;display:flex;align-items:center;gap:8px;
+    font-size:14px;font-weight:600;color:var(--txt-soft);transition:.12s;
+  }
+  .chip .e{font-size:18px}
+  .chip.on{border-color:var(--brand);color:var(--txt);background:var(--card-2)}
+  .sub-field{display:none}
+  .sub-field.show{display:block}
+  .row-btns{display:flex;gap:10px;margin-top:6px}
+  .btn{flex:1;padding:14px;border-radius:13px;border:none;font-size:16px;font-weight:700;cursor:pointer}
+  .btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
+  .btn.ghost{background:var(--card);color:var(--txt-soft);border:1px solid var(--line)}
+
+  /* Rodapé / ações */
+  .tools{display:flex;gap:10px;justify-content:center;margin-top:26px;flex-wrap:wrap}
+  .tools button{
+    background:var(--card);border:1px solid var(--line);color:var(--txt-soft);
+    padding:9px 14px;border-radius:11px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;
+  }
+  .tools button:hover{color:var(--txt)}
+  .tools button.excel{
+    background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border-color:#15803d;font-weight:700;
+  }
+  .tools button.excel:hover{color:#fff;filter:brightness(1.07)}
+
+  @media(max-width:480px){
+    .cards{gap:9px}
+    .cat-card{padding:11px;min-height:108px}
+    .cat-card .vl{font-size:16px}
+    .subs{grid-template-columns:repeat(2,1fr)}
+    .hero .total{font-size:34px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="logo">🏠</div>
+    <div>
+      <h1>Nossa Obra</h1>
+      <p>Controle de gastos · você &amp; esposa</p>
+    </div>
+  </header>
+
+  <!-- Total geral -->
+  <div class="hero">
+    <div class="label">Total investido na obra</div>
+    <div class="total" id="totalGeral">R$ 0,00</div>
+    <div class="sub" id="totalSub">Nenhum gasto lançado ainda</div>
+  </div>
+
+  <!-- Categorias principais -->
+  <div class="cards" id="cards"></div>
+
+  <!-- Subcategorias (materiais) -->
+  <div class="sub-wrap" id="subWrap">
+    <h3>🧱 Materiais por tipo</h3>
+    <div class="subs" id="subs"></div>
+  </div>
+
+  <!-- Lista -->
+  <div class="sec-head">
+    <h2 id="listTitle">Últimos lançamentos</h2>
+    <span class="count" id="listCount"></span>
+  </div>
+  <div class="list" id="list"></div>
+
+  <div class="tools">
+    <button class="excel" onclick="exportExcel()">📊 Baixar Excel</button>
+    <button onclick="exportData()">💾 Salvar backup</button>
+    <button onclick="document.getElementById('importFile').click()">📂 Importar backup</button>
+    <button onclick="clearFilter()" id="clearFilterBtn" style="display:none">✖ Limpar filtro</button>
+    <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importData(event)">
+  </div>
+</div>
+
+<button class="fab" onclick="openSheet()">➕ Novo gasto</button>
+
+<!-- Modal de lançamento -->
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <h2 id="sheetTitle">Novo gasto</h2>
+
+    <label class="fld">
+      <span class="lb">O que foi?</span>
+      <input type="text" id="fDesc" placeholder="Ex.: Cimento, ART do engenheiro...">
+    </label>
+
+    <label class="fld">
+      <span class="lb">Valor (R$)</span>
+      <input type="text" id="fValor" inputmode="decimal" placeholder="0,00">
+    </label>
+
+    <div class="fld">
+      <span class="lb">Categoria</span>
+      <div class="chips" id="catChips"></div>
+    </div>
+
+    <div class="fld sub-field" id="subField">
+      <span class="lb">Tipo de material</span>
+      <div class="chips" id="subChips"></div>
+    </div>
+
+    <label class="fld">
+      <span class="lb">Data</span>
+      <input type="date" id="fData">
+    </label>
+
+    <div class="row-btns">
+      <button class="btn ghost" onclick="closeSheet()">Cancelar</button>
+      <button class="btn primary" onclick="saveExpense()">Salvar gasto</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Configuração de categorias ===== */
+const CATS = {
+  impostos:   {nome:"Impostos e Documentação", icon:"📄", color:"var(--c-impostos)"},
+  projeto:    {nome:"Projeto",                  icon:"📐", color:"var(--c-projeto)"},
+  materiais:  {nome:"Materiais",                icon:"🧱", color:"var(--c-materiais)"},
+};
+const SUBS = {
+  eletrico:   {nome:"Elétrico",   icon:"💡", color:"var(--c-eletrico)"},
+  hidraulico: {nome:"Hidráulico", icon:"🚰", color:"var(--c-hidraulico)"},
+  acabamento: {nome:"Acabamento", icon:"🎨", color:"var(--c-acabamento)"},
+  outros:     {nome:"Outros",     icon:"📦", color:"var(--c-outros)"},
+};
+
+const KEY = "nossa_obra_gastos_v1";
+let gastos = load();
+let filter = null;            // categoria filtrada na lista
+let formCat = "materiais";    // seleção no modal
+let formSub = "eletrico";
+
+/* ===== Persistência ===== */
+function load(){
+  try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; }
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(gastos)); }
+
+/* ===== Formatação ===== */
+const fmt = v => "R$ " + (v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+function parseValor(str){
+  if(!str) return 0;
+  str = (""+str).trim().replace(/\s|R\$/g,"");
+  if(str.includes(",")) str = str.replace(/\./g,"").replace(",",".");
+  const n = parseFloat(str);
+  return isNaN(n)?0:n;
+}
+function fmtData(iso){
+  if(!iso) return "";
+  const [y,m,d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+function todayISO(){
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime()-off*60000).toISOString().slice(0,10);
+}
+
+/* ===== Render ===== */
+function render(){
+  const total = gastos.reduce((s,g)=>s+g.valor,0);
+  document.getElementById("totalGeral").textContent = fmt(total);
+  document.getElementById("totalSub").textContent =
+    gastos.length ? `${gastos.length} lançamento${gastos.length>1?"s":""} registrado${gastos.length>1?"s":""}` : "Nenhum gasto lançado ainda";
+
+  // Cards categorias
+  const cardsEl = document.getElementById("cards");
+  cardsEl.innerHTML = "";
+  for(const [k,c] of Object.entries(CATS)){
+    const v = gastos.filter(g=>g.cat===k).reduce((s,g)=>s+g.valor,0);
+    const pc = total>0 ? Math.round(v/total*100) : 0;
+    const div = document.createElement("div");
+    div.className = "cat-card" + (filter===k?" active":"");
+    div.onclick = ()=>toggleFilter(k);
+    div.innerHTML = `
+      <div class="ic" style="background:${c.color}22;color:${c.color}">${c.icon}</div>
+      <div class="nm">${c.nome}</div>
+      <div class="vl">${fmt(v)}</div>
+      <div class="pc">${pc}% do total</div>`;
+    cardsEl.appendChild(div);
+  }
+
+  // Subcategorias materiais
+  const subWrap = document.getElementById("subWrap");
+  const subsEl = document.getElementById("subs");
+  subsEl.innerHTML = "";
+  for(const [k,s] of Object.entries(SUBS)){
+    const v = gastos.filter(g=>g.cat==="materiais" && g.sub===k).reduce((a,g)=>a+g.valor,0);
+    const div = document.createElement("div");
+    div.className = "sub-card";
+    div.innerHTML = `
+      <div class="ic" style="color:${s.color}">${s.icon}</div>
+      <div class="nm">${s.nome}</div>
+      <div class="vl">${fmt(v)}</div>`;
+    subsEl.appendChild(div);
+  }
+  subWrap.classList.toggle("show", gastos.some(g=>g.cat==="materiais"));
+
+  // Lista
+  const list = document.getElementById("list");
+  let arr = gastos.slice().sort((a,b)=> (b.data||"").localeCompare(a.data||"") || b.id-a.id);
+  if(filter) arr = arr.filter(g=>g.cat===filter);
+
+  document.getElementById("listTitle").textContent = filter ? `${CATS[filter].icon} ${CATS[filter].nome}` : "Últimos lançamentos";
+  document.getElementById("listCount").textContent = arr.length ? fmt(arr.reduce((s,g)=>s+g.valor,0)) : "";
+  document.getElementById("clearFilterBtn").style.display = filter ? "flex" : "none";
+
+  list.innerHTML = "";
+  if(!arr.length){
+    list.innerHTML = `<div class="empty"><div class="big">🧰</div>${filter?"Nenhum gasto nesta categoria.":"Toque em <b>Novo gasto</b> para começar."}</div>`;
+    return;
+  }
+  for(const g of arr){
+    const c = CATS[g.cat];
+    const s = g.sub ? SUBS[g.sub] : null;
+    const icon = s ? s.icon : c.icon;
+    const color = s ? s.color : c.color;
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `
+      <div class="dot" style="background:${color}22;color:${color}">${icon}</div>
+      <div class="info">
+        <div class="d">${escapeHtml(g.desc||"(sem descrição)")}</div>
+        <div class="m">
+          <span class="tag" style="color:${c.color}">${c.nome}</span>
+          ${s?`<span class="tag" style="color:${s.color}">${s.nome}</span>`:""}
+          <span>${fmtData(g.data)}</span>
+        </div>
+      </div>
+      <div class="val">${fmt(g.valor)}</div>
+      <button class="del" onclick="del(${g.id})" title="Excluir">🗑️</button>`;
+    list.appendChild(div);
+  }
+}
+function escapeHtml(s){return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+/* ===== Filtro ===== */
+function toggleFilter(k){ filter = (filter===k)?null:k; render(); }
+function clearFilter(){ filter=null; render(); }
+
+/* ===== Modal ===== */
+function openSheet(){
+  document.getElementById("fDesc").value="";
+  document.getElementById("fValor").value="";
+  document.getElementById("fData").value=todayISO();
+  formCat = filter || "materiais";
+  formSub = "eletrico";
+  buildChips();
+  document.getElementById("overlay").classList.add("show");
+  setTimeout(()=>document.getElementById("fDesc").focus(),100);
+}
+function closeSheet(){ document.getElementById("overlay").classList.remove("show"); }
+
+function buildChips(){
+  const catChips = document.getElementById("catChips");
+  catChips.innerHTML="";
+  for(const [k,c] of Object.entries(CATS)){
+    const b = document.createElement("div");
+    b.className = "chip" + (formCat===k?" on":"");
+    b.innerHTML = `<span class="e">${c.icon}</span> ${c.nome}`;
+    b.onclick = ()=>{ formCat=k; buildChips(); };
+    catChips.appendChild(b);
+  }
+  const subField = document.getElementById("subField");
+  subField.classList.toggle("show", formCat==="materiais");
+  const subChips = document.getElementById("subChips");
+  subChips.innerHTML="";
+  for(const [k,s] of Object.entries(SUBS)){
+    const b = document.createElement("div");
+    b.className = "chip" + (formSub===k?" on":"");
+    b.innerHTML = `<span class="e">${s.icon}</span> ${s.nome}`;
+    b.onclick = ()=>{ formSub=k; buildChips(); };
+    subChips.appendChild(b);
+  }
+}
+
+function saveExpense(){
+  const desc = document.getElementById("fDesc").value.trim();
+  const valor = parseValor(document.getElementById("fValor").value);
+  const data = document.getElementById("fData").value || todayISO();
+  if(valor<=0){ alert("Informe um valor maior que zero."); return; }
+  gastos.push({
+    id: Date.now(),
+    desc, valor, data,
+    cat: formCat,
+    sub: formCat==="materiais" ? formSub : null
+  });
+  save(); closeSheet(); render();
+}
+
+function del(id){
+  if(!confirm("Excluir este lançamento?")) return;
+  gastos = gastos.filter(g=>g.id!==id);
+  save(); render();
+}
+
+/* ===== Backup ===== */
+function exportData(){
+  const blob = new Blob([JSON.stringify(gastos,null,2)],{type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "backup-obra-" + todayISO() + ".json";
+  a.click();
+}
+function importData(ev){
+  const file = ev.target.files[0];
+  if(!file) return;
+  const r = new FileReader();
+  r.onload = e=>{
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!Array.isArray(data)) throw 0;
+      if(confirm("Isso vai substituir os gastos atuais pelos do arquivo. Continuar?")){
+        gastos = data; save(); render();
+      }
+    }catch(err){ alert("Arquivo inválido."); }
+    ev.target.value="";
+  };
+  r.readAsText(file);
+}
+
+/* ===== Exportar Excel (planilha formatada, abre no Excel) ===== */
+function xmlEsc(s){return (""+(s??"")).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));}
+
+function exportExcel(){
+  if(!gastos.length){ alert("Nenhum gasto lançado para exportar."); return; }
+
+  const total = gastos.reduce((s,g)=>s+g.valor,0);
+  const catTotal = k => gastos.filter(g=>g.cat===k).reduce((s,g)=>s+g.valor,0);
+  const subTotal = k => gastos.filter(g=>g.cat==="materiais"&&g.sub===k).reduce((s,g)=>s+g.valor,0);
+  const totMat = catTotal("materiais");
+
+  // célula auxiliar
+  const C = (txt,style,type="String") => `<Cell ss:StyleID="${style}"><Data ss:Type="${type}">${type==="String"?xmlEsc(txt):txt}</Data></Cell>`;
+  const Cm = (val,style="money") => `<Cell ss:StyleID="${style}"><Data ss:Type="Number">${val}</Data></Cell>`;
+  const Cd = (iso,style="date") => `<Cell ss:StyleID="${style}"><Data ss:Type="DateTime">${iso}T00:00:00.000</Data></Cell>`;
+  const merge = n => ` ss:MergeAcross="${n}"`;
+
+  /* ---------- Aba RESUMO ---------- */
+  let resumo = "";
+  resumo += `<Row ss:Height="30"><Cell ss:StyleID="title"${merge(2)}><Data ss:Type="String">🏠 Nossa Obra — Controle de Gastos</Data></Cell></Row>`;
+  resumo += `<Row><Cell ss:StyleID="muted"${merge(2)}><Data ss:Type="String">Relatório gerado em ${fmtData(todayISO())}</Data></Cell></Row>`;
+  resumo += `<Row/>`;
+  resumo += `<Row ss:Height="26"><Cell ss:StyleID="bigLabel"><Data ss:Type="String">TOTAL GERAL DA OBRA</Data></Cell><Cell ss:StyleID="bigMoney"><Data ss:Type="Number">${total}</Data></Cell></Row>`;
+  resumo += `<Row/>`;
+  // Gastos por categoria
+  resumo += `<Row><Cell ss:StyleID="hLabel"><Data ss:Type="String">CATEGORIA</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">VALOR</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">% DO TOTAL</Data></Cell></Row>`;
+  for(const [k,c] of Object.entries(CATS)){
+    const v = catTotal(k);
+    resumo += `<Row>${C(c.icon+" "+c.nome,"cell")}${Cm(v)}${C(total>0?(v/total):0,"pct","Number")}</Row>`;
+  }
+  resumo += `<Row>${C("TOTAL","totLabel")}${Cm(total,"totMoney")}${C(1,"totPct","Number")}</Row>`;
+  resumo += `<Row/>`;
+  // Materiais por tipo
+  resumo += `<Row><Cell ss:StyleID="hLabelMat"${merge(2)}><Data ss:Type="String">🧱 MATERIAIS POR TIPO</Data></Cell></Row>`;
+  resumo += `<Row><Cell ss:StyleID="hLabel"><Data ss:Type="String">TIPO</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">VALOR</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">% DOS MATERIAIS</Data></Cell></Row>`;
+  for(const [k,s] of Object.entries(SUBS)){
+    const v = subTotal(k);
+    resumo += `<Row>${C(s.icon+" "+s.nome,"cell")}${Cm(v)}${C(totMat>0?(v/totMat):0,"pct","Number")}</Row>`;
+  }
+  resumo += `<Row>${C("TOTAL MATERIAIS","totLabel")}${Cm(totMat,"totMoney")}${C(totMat>0?1:0,"totPct","Number")}</Row>`;
+
+  /* ---------- Aba LANÇAMENTOS ---------- */
+  let lanc = "";
+  lanc += `<Row ss:Height="24">`
+        + `<Cell ss:StyleID="thead"><Data ss:Type="String">DATA</Data></Cell>`
+        + `<Cell ss:StyleID="thead"><Data ss:Type="String">CATEGORIA</Data></Cell>`
+        + `<Cell ss:StyleID="thead"><Data ss:Type="String">TIPO</Data></Cell>`
+        + `<Cell ss:StyleID="thead"><Data ss:Type="String">DESCRIÇÃO</Data></Cell>`
+        + `<Cell ss:StyleID="theadR"><Data ss:Type="String">VALOR</Data></Cell></Row>`;
+  const ordenado = gastos.slice().sort((a,b)=>(a.data||"").localeCompare(b.data||"") || a.id-b.id);
+  for(const g of ordenado){
+    const c = CATS[g.cat]; const s = g.sub?SUBS[g.sub]:null;
+    lanc += `<Row>`
+          + Cd(g.data||todayISO())
+          + C(c.icon+" "+c.nome,"cell")
+          + C(s?(s.icon+" "+s.nome):"—","cell")
+          + C(g.desc||"(sem descrição)","cell")
+          + Cm(g.valor) + `</Row>`;
+  }
+  lanc += `<Row>${C("",'totLabel')}${C("",'totLabel')}${C("",'totLabel')}${C("TOTAL GERAL","totLabel")}${Cm(total,"totMoney")}</Row>`;
+
+  /* ---------- Workbook ---------- */
+  const xml =
+`<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#1F2937"/></Style>
+  <Style ss:ID="title"><Font ss:FontName="Calibri" ss:Size="18" ss:Bold="1" ss:Color="#0F766E"/></Style>
+  <Style ss:ID="muted"><Font ss:Size="10" ss:Color="#6B7280" ss:Italic="1"/></Style>
+  <Style ss:ID="bigLabel"><Font ss:Size="12" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0D9488" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+  <Style ss:ID="bigMoney"><Font ss:Size="14" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0D9488" ss:Pattern="Solid"/><NumberFormat ss:Format="&quot;R$&quot;\ #,##0.00"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/></Style>
+  <Style ss:ID="hLabel"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#334155" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#94A3B8"/></Borders></Style>
+  <Style ss:ID="hLabelMat"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0D9488" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+  <Style ss:ID="hVal"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#334155" ss:Pattern="Solid"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#94A3B8"/></Borders></Style>
+  <Style ss:ID="thead"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0D9488" ss:Pattern="Solid"/><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1.5" ss:Color="#0F766E"/></Borders></Style>
+  <Style ss:ID="theadR"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0D9488" ss:Pattern="Solid"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1.5" ss:Color="#0F766E"/></Borders></Style>
+  <Style ss:ID="cell"><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E5E7EB"/></Borders></Style>
+  <Style ss:ID="money"><NumberFormat ss:Format="&quot;R$&quot;\ #,##0.00"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E5E7EB"/></Borders></Style>
+  <Style ss:ID="pct"><NumberFormat ss:Format="0.0%"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E5E7EB"/></Borders></Style>
+  <Style ss:ID="date"><NumberFormat ss:Format="dd/mm/yyyy"/><Alignment ss:Horizontal="Left"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E5E7EB"/></Borders></Style>
+  <Style ss:ID="totLabel"><Font ss:Bold="1" ss:Color="#0F172A"/><Interior ss:Color="#CCFBF1" ss:Pattern="Solid"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1.5" ss:Color="#0D9488"/></Borders></Style>
+  <Style ss:ID="totMoney"><Font ss:Bold="1" ss:Color="#0F172A"/><Interior ss:Color="#CCFBF1" ss:Pattern="Solid"/><NumberFormat ss:Format="&quot;R$&quot;\ #,##0.00"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1.5" ss:Color="#0D9488"/></Borders></Style>
+  <Style ss:ID="totPct"><Font ss:Bold="1" ss:Color="#0F172A"/><Interior ss:Color="#CCFBF1" ss:Pattern="Solid"/><NumberFormat ss:Format="0.0%"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1.5" ss:Color="#0D9488"/></Borders></Style>
+ </Styles>
+ <Worksheet ss:Name="Resumo">
+  <Table>
+   <Column ss:Width="220"/><Column ss:Width="120"/><Column ss:Width="120"/>
+   ${resumo}
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Portrait"/></PageSetup></WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="Lançamentos">
+  <Table>
+   <Column ss:Width="80"/><Column ss:Width="170"/><Column ss:Width="130"/><Column ss:Width="260"/><Column ss:Width="110"/>
+   ${lanc}
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane>
+  </WorksheetOptions>
+  <AutoFilter x:Range="R1C1:R1C5" xmlns="urn:schemas-microsoft-com:office:excel"/>
+ </Worksheet>
+</Workbook>`;
+
+  const blob = new Blob(["﻿"+xml],{type:"application/vnd.ms-excel"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Nossa Obra - Gastos - " + todayISO() + ".xls";
+  a.click();
+}
+
+/* fechar modal clicando fora */
+document.getElementById("overlay").addEventListener("click",e=>{
+  if(e.target.id==="overlay") closeSheet();
+});
+
+render();
+</script>
+</body>
+</html>
