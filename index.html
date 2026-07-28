@@ -100,8 +100,9 @@
   .list{display:flex;flex-direction:column;gap:10px}
   .item{
     background:var(--card);border:1px solid var(--line);border-radius:16px;
-    padding:12px 14px;display:flex;align-items:center;gap:12px;
+    padding:12px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:.12s border-color;
   }
+  .item:hover{border-color:var(--brand)}
   .item .dot{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:0 0 auto}
   .item .info{flex:1;min-width:0}
   .item .info .d{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -163,6 +164,24 @@
   .btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
   .btn.ghost{background:var(--card);color:var(--txt-soft);border:1px solid var(--line)}
 
+  /* Sincronização */
+  .sync-state{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;
+    color:var(--txt-soft);background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:11px 13px;margin-bottom:18px}
+  .sync-state .bolinha{width:9px;height:9px;border-radius:50%;background:var(--txt-soft);flex:0 0 auto}
+  .sync-state.on{color:#34d399}
+  .sync-state.on .bolinha{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.16)}
+  .sync-code{
+    background:var(--card);border:1px dashed var(--brand);border-radius:13px;padding:15px 10px;
+    text-align:center;font-size:27px;font-weight:800;letter-spacing:3px;color:var(--txt);
+    font-family:ui-monospace,Menlo,Consolas,monospace;user-select:all;-webkit-user-select:all;
+  }
+  .sync-hint{font-size:13px;color:var(--txt-soft);line-height:1.5;margin:10px 2px 14px}
+  .sync-sep{display:flex;align-items:center;gap:10px;color:var(--txt-soft);font-size:12px;margin:20px 0 14px}
+  .sync-sep:before,.sync-sep:after{content:"";flex:1;height:1px;background:var(--line)}
+  .sync-sair{background:none;border:none;color:var(--txt-soft);font-size:13px;cursor:pointer;
+    text-decoration:underline;display:block;margin:16px auto 0;padding:4px}
+
   /* Rodapé / ações */
   .tools{display:flex;gap:10px;justify-content:center;margin-top:26px;flex-wrap:wrap}
   .tools button{
@@ -220,6 +239,7 @@
 
   <div class="tools">
     <button class="excel" onclick="exportExcel()">📊 Baixar Excel</button>
+    <button id="syncBtn" onclick="openSync()">☁️ Sincronizar</button>
     <button onclick="exportData()">💾 Salvar backup</button>
     <button onclick="document.getElementById('importFile').click()">📂 Importar backup</button>
     <button onclick="clearFilter()" id="clearFilterBtn" style="display:none">✖ Limpar filtro</button>
@@ -266,6 +286,50 @@
   </div>
 </div>
 
+<!-- Modal de sincronização -->
+<div class="overlay" id="syncOverlay">
+  <div class="sheet">
+    <h2>☁️ Sincronizar celulares</h2>
+
+    <div class="sync-state" id="syncState">
+      <span class="bolinha"></span><span id="syncStateTxt">Este celular ainda não está sincronizado</span>
+    </div>
+
+    <!-- estado: sem código ainda -->
+    <div id="syncNoCode">
+      <p class="sync-hint">
+        Crie o código da obra em <b>um</b> dos celulares e digite esse mesmo código no outro.
+        A partir daí, todo gasto lançado ou editado aparece nos dois na hora.
+      </p>
+      <button class="btn primary" style="width:100%" onclick="syncCriar()">✨ Criar código desta obra</button>
+    </div>
+
+    <!-- estado: já tem código -->
+    <div id="syncHasCode" style="display:none">
+      <span class="lb">Código desta obra</span>
+      <div class="sync-code" id="syncCode"></div>
+      <p class="sync-hint">Digite este código no outro celular, em ☁️ Sincronizar.</p>
+      <div class="row-btns">
+        <button class="btn ghost" onclick="syncCopiar()">📋 Copiar</button>
+        <button class="btn ghost" onclick="syncCompartilhar()">📤 Enviar</button>
+      </div>
+      <button class="sync-sair" onclick="syncSair()">Parar de sincronizar neste celular</button>
+    </div>
+
+    <div class="sync-sep">ou entre numa obra já criada</div>
+
+    <label class="fld">
+      <span class="lb">Código do outro celular</span>
+      <input type="text" id="syncInput" placeholder="Ex.: K7M4-P2X9" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    </label>
+
+    <div class="row-btns">
+      <button class="btn ghost" onclick="closeSync()">Fechar</button>
+      <button class="btn primary" onclick="syncEntrar()">Conectar</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ===== Configuração de categorias ===== */
 const CATS = {
@@ -285,10 +349,20 @@ let gastos = load();
 let filter = null;            // categoria filtrada na lista
 let formCat = "materiais";    // seleção no modal
 let formSub = "eletrico";
+let editId = null;            // id do lançamento em edição (null = novo)
 
 /* ===== Persistência ===== */
 function load(){
-  try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; }
+  try{
+    const arr = JSON.parse(localStorage.getItem(KEY)) || [];
+    // migração: garante ts (ordenação) e id de texto para dados antigos
+    arr.forEach(g=>{
+      if(g.ts==null) g.ts = (typeof g.id==="number") ? g.id : 0;
+      if(g.id==null) g.id = crypto.randomUUID();
+      if(g.mts==null) g.mts = g.ts || 0;
+    });
+    return arr;
+  }catch(e){ return []; }
 }
 function save(){ localStorage.setItem(KEY, JSON.stringify(gastos)); }
 
@@ -354,7 +428,7 @@ function render(){
 
   // Lista
   const list = document.getElementById("list");
-  let arr = gastos.slice().sort((a,b)=> (b.data||"").localeCompare(a.data||"") || b.id-a.id);
+  let arr = gastos.slice().sort((a,b)=> (b.data||"").localeCompare(a.data||"") || (b.ts||0)-(a.ts||0));
   if(filter) arr = arr.filter(g=>g.cat===filter);
 
   document.getElementById("listTitle").textContent = filter ? `${CATS[filter].icon} ${CATS[filter].nome}` : "Últimos lançamentos";
@@ -373,6 +447,8 @@ function render(){
     const color = s ? s.color : c.color;
     const div = document.createElement("div");
     div.className = "item";
+    div.title = "Toque para editar";
+    div.onclick = ()=>openSheet(g.id);
     div.innerHTML = `
       <div class="dot" style="background:${color}22;color:${color}">${icon}</div>
       <div class="info">
@@ -384,7 +460,7 @@ function render(){
         </div>
       </div>
       <div class="val">${fmt(g.valor)}</div>
-      <button class="del" onclick="del(${g.id})" title="Excluir">🗑️</button>`;
+      <button class="del" onclick="event.stopPropagation(); del('${g.id}')" title="Excluir">🗑️</button>`;
     list.appendChild(div);
   }
 }
@@ -395,17 +471,20 @@ function toggleFilter(k){ filter = (filter===k)?null:k; render(); }
 function clearFilter(){ filter=null; render(); }
 
 /* ===== Modal ===== */
-function openSheet(){
-  document.getElementById("fDesc").value="";
-  document.getElementById("fValor").value="";
-  document.getElementById("fData").value=todayISO();
-  formCat = filter || "materiais";
-  formSub = "eletrico";
+function openSheet(id){
+  editId = (typeof id==="string") ? id : null;
+  const g = editId ? gastos.find(x=>x.id===editId) : null;
+  document.getElementById("sheetTitle").textContent = g ? "Editar gasto" : "Novo gasto";
+  document.getElementById("fDesc").value = g ? (g.desc||"") : "";
+  document.getElementById("fValor").value = g ? g.valor.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}) : "";
+  document.getElementById("fData").value = g ? (g.data||todayISO()) : todayISO();
+  formCat = g ? g.cat : (filter || "materiais");
+  formSub = (g && g.sub) ? g.sub : "eletrico";
   buildChips();
   document.getElementById("overlay").classList.add("show");
   setTimeout(()=>document.getElementById("fDesc").focus(),100);
 }
-function closeSheet(){ document.getElementById("overlay").classList.remove("show"); }
+function closeSheet(){ document.getElementById("overlay").classList.remove("show"); editId=null; }
 
 function buildChips(){
   const catChips = document.getElementById("catChips");
@@ -435,19 +514,26 @@ function saveExpense(){
   const valor = parseValor(document.getElementById("fValor").value);
   const data = document.getElementById("fData").value || todayISO();
   if(valor<=0){ alert("Informe um valor maior que zero."); return; }
-  gastos.push({
-    id: Date.now(),
-    desc, valor, data,
-    cat: formCat,
-    sub: formCat==="materiais" ? formSub : null
-  });
-  save(); closeSheet(); render();
+  const sub = formCat==="materiais" ? formSub : null;
+  let item = null;
+  if(editId){
+    const g = gastos.find(x=>x.id===editId);
+    if(g){ g.desc=desc; g.valor=valor; g.data=data; g.cat=formCat; g.sub=sub; g.mts=Date.now(); item=g; }
+  } else {
+    item = { id: crypto.randomUUID(), ts: Date.now(), mts: Date.now(), desc, valor, data, cat: formCat, sub };
+    gastos.push(item);
+  }
+  save();
+  if(item && window.Cloud && window.Cloud.enabled) window.Cloud.writeItem(item);
+  closeSheet(); render();
 }
 
 function del(id){
   if(!confirm("Excluir este lançamento?")) return;
   gastos = gastos.filter(g=>g.id!==id);
-  save(); render();
+  save();
+  if(window.Cloud && window.Cloud.enabled) window.Cloud.removeItem(id);
+  render();
 }
 
 /* ===== Backup ===== */
@@ -466,8 +552,15 @@ function importData(ev){
     try{
       const data = JSON.parse(e.target.result);
       if(!Array.isArray(data)) throw 0;
+      data.forEach(g=>{
+        if(g.ts==null) g.ts = (typeof g.id==="number") ? g.id : 0;
+        if(g.id==null) g.id = crypto.randomUUID();
+        if(g.mts==null) g.mts = g.ts || 0;
+      });
       if(confirm("Isso vai substituir os gastos atuais pelos do arquivo. Continuar?")){
-        gastos = data; save(); render();
+        gastos = data; save();
+        if(window.Cloud && window.Cloud.enabled) window.Cloud.replaceAll(gastos);
+        render();
       }
     }catch(err){ alert("Arquivo inválido."); }
     ev.target.value="";
@@ -524,7 +617,7 @@ function exportExcel(){
         + `<Cell ss:StyleID="thead"><Data ss:Type="String">TIPO</Data></Cell>`
         + `<Cell ss:StyleID="thead"><Data ss:Type="String">DESCRIÇÃO</Data></Cell>`
         + `<Cell ss:StyleID="theadR"><Data ss:Type="String">VALOR</Data></Cell></Row>`;
-  const ordenado = gastos.slice().sort((a,b)=>(a.data||"").localeCompare(b.data||"") || a.id-b.id);
+  const ordenado = gastos.slice().sort((a,b)=>(a.data||"").localeCompare(b.data||"") || (a.ts||0)-(b.ts||0));
   for(const g of ordenado){
     const c = CATS[g.cat]; const s = g.sub?SUBS[g.sub]:null;
     lanc += `<Row>`
@@ -589,12 +682,192 @@ function exportExcel(){
   a.click();
 }
 
-/* fechar modal clicando fora */
+/* fechar modais clicando fora */
 document.getElementById("overlay").addEventListener("click",e=>{
   if(e.target.id==="overlay") closeSheet();
 });
+document.getElementById("syncOverlay").addEventListener("click",e=>{
+  if(e.target.id==="syncOverlay") closeSync();
+});
+
+/* ===== Sincronização na nuvem — ponte com o módulo Firebase ===== */
+function openSync(){
+  if(!window.Cloud || !window.Cloud.hasConfig()){
+    alert("A sincronização ainda não está ligada.\n\nFalta colar a configuração do Firebase no arquivo index.html (procure por COLE_AQUI_A_CONFIG).");
+    return;
+  }
+  renderSync();
+  document.getElementById("syncOverlay").classList.add("show");
+}
+function closeSync(){ document.getElementById("syncOverlay").classList.remove("show"); }
+
+function renderSync(){
+  const ov = document.getElementById("syncOverlay");
+  if(!ov) return;
+  const cod = window.Cloud ? window.Cloud.getCodigo() : null;
+  const on  = !!(window.Cloud && window.Cloud.enabled && cod);
+  document.getElementById("syncNoCode").style.display  = cod ? "none"  : "block";
+  document.getElementById("syncHasCode").style.display = cod ? "block" : "none";
+  document.getElementById("syncCode").textContent = cod || "";
+  const st = document.getElementById("syncState");
+  st.classList.toggle("on", on);
+  document.getElementById("syncStateTxt").textContent =
+    !cod ? "Este celular ainda não está sincronizado"
+         : (on ? "Sincronizado — os dois celulares mostram os mesmos gastos" : "Conectando…");
+}
+
+// código curto e fácil de digitar; sem O/0/I/1 para não confundir
+function novoCodigo(){
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const b = new Uint8Array(8); crypto.getRandomValues(b);
+  let s = "";
+  for(let i=0;i<8;i++){ s += A[b[i]%A.length]; if(i===3) s += "-"; }
+  return s;
+}
+// remove caracteres proibidos no caminho do Firebase e padroniza maiúsculas
+function normalizaCodigo(v){
+  v = (v||"").trim().replace(/[.#$\[\]\/\s]/g,"");
+  return v.length<=12 ? v.toUpperCase() : v;
+}
+
+function syncCriar(){
+  const cod = novoCodigo();
+  window.Cloud.setCodigo(cod);
+  window.Cloud.connect(cod);
+  renderSync();
+}
+
+function syncEntrar(){
+  const el  = document.getElementById("syncInput");
+  const cod = normalizaCodigo(el.value);
+  if(!cod){ alert("Digite o código que aparece no outro celular."); return; }
+  window.Cloud.setCodigo(cod);
+  window.Cloud.connect(cod);
+  el.value = "";
+  renderSync();
+}
+
+function syncCopiar(){
+  const cod = window.Cloud.getCodigo(); if(!cod) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(cod)
+      .then(()=>alert("Código copiado! 📋"))
+      .catch(()=>prompt("Copie o código:", cod));
+  } else {
+    prompt("Copie o código:", cod);
+  }
+}
+
+function syncCompartilhar(){
+  const cod = window.Cloud.getCodigo(); if(!cod) return;
+  const txt = "Código da nossa obra no app: " + cod;
+  if(navigator.share) navigator.share({title:"Construindo um Sonho", text:txt}).catch(()=>{});
+  else syncCopiar();
+}
+
+function syncSair(){
+  if(!confirm("Parar de sincronizar neste celular?\n\nOs gastos continuam salvos aqui e na nuvem.")) return;
+  window.Cloud.disconnect();
+  renderSync();
+}
+
+// chamada pelo módulo quando o status da conexão muda
+function onCloudStatus(connected){
+  const b = document.getElementById("syncBtn");
+  if(b){
+    b.textContent = connected ? "☁️ Sincronizado" : "☁️ Sincronizar";
+    b.style.color = connected ? "#34d399" : "";
+  }
+  renderSync();
+}
+
+// chamada pelo módulo a cada atualização vinda da nuvem
+function onCloudData(cloudObj){
+  const cloudArr = cloudObj ? Object.values(cloudObj) : [];
+  cloudArr.forEach(g=>{ if(g.mts==null) g.mts = g.ts || 0; });
+  if(window.Cloud && window.Cloud._firstSync){
+    window.Cloud._firstSync = false;
+    // 1ª sincronização: mescla o que existe local com a nuvem (vence o mais recente por mts)
+    const map = new Map();
+    cloudArr.forEach(g=>map.set(g.id, g));
+    const pushBack = [];
+    for(const g of gastos){
+      const c = map.get(g.id);
+      if(!c || (g.mts||0) > (c.mts||0)){ map.set(g.id, g); pushBack.push(g); }
+    }
+    gastos = [...map.values()];
+    save(); render();
+    if(pushBack.length) window.Cloud.writeItems(pushBack);
+  } else {
+    gastos = cloudArr;
+    save(); render();
+  }
+}
 
 render();
+</script>
+
+<!-- ===== Módulo de sincronização (Firebase Realtime Database) ===== -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, set, remove, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* Projeto Firebase "obracasa-aaac0"
+   (Console Firebase → ⚙ Configurações do projeto → Seus apps → App da Web → Configuração) */
+const firebaseConfig = {
+  apiKey: "AIzaSyDOHew-YbY4DTdvZtkbN_9hZiOkOFnL1XU",
+  authDomain: "obracasa-aaac0.firebaseapp.com",
+  databaseURL: "https://obracasa-aaac0-default-rtdb.firebaseio.com",
+  projectId: "obracasa-aaac0",
+  appId: "1:484536517287:web:4a6ddfeede3f747b501182"
+};
+
+const KEY_COD = "nossa_obra_codigo_v1";
+let app=null, db=null, codigo=null, off=null;
+
+const Cloud = {
+  enabled:false,
+  _firstSync:false,
+  hasConfig(){ return !!(firebaseConfig.apiKey && firebaseConfig.databaseURL); },
+  getCodigo(){ return localStorage.getItem(KEY_COD) || null; },
+  setCodigo(c){ codigo=c; localStorage.setItem(KEY_COD, c); },
+  connect(c){
+    if(!this.hasConfig()) return;
+    codigo = c || this.getCodigo();
+    if(!codigo) return;
+    if(!app){ app = initializeApp(firebaseConfig); db = getDatabase(app); }
+    if(off){ off(); off=null; }
+    this._firstSync = true;
+    const r = ref(db, `obras/${codigo}/itens`);
+    off = onValue(r, snap=>{
+      this.enabled = true;
+      if(window.onCloudData)   window.onCloudData(snap.val());
+      if(window.onCloudStatus) window.onCloudStatus(true);
+    }, err=>{
+      console.error("Firebase:", err);
+      this.enabled = false;
+      if(window.onCloudStatus) window.onCloudStatus(false);
+    });
+  },
+  disconnect(){
+    if(off){ off(); off=null; }
+    this.enabled=false; codigo=null;
+    localStorage.removeItem(KEY_COD);
+    if(window.onCloudStatus) window.onCloudStatus(false);
+  },
+  writeItem(item){ if(db&&codigo) set(ref(db, `obras/${codigo}/itens/${item.id}`), item); },
+  removeItem(id){ if(db&&codigo) remove(ref(db, `obras/${codigo}/itens/${id}`)); },
+  writeItems(arr){ if(!(db&&codigo)) return; const u={}; arr.forEach(g=>u[g.id]=g); update(ref(db, `obras/${codigo}/itens`), u); },
+  replaceAll(arr){ if(!(db&&codigo)) return; const o={}; arr.forEach(g=>o[g.id]=g); set(ref(db, `obras/${codigo}/itens`), o); }
+};
+window.Cloud = Cloud;
+
+// auto-conecta se já houver config preenchida + código salvo neste aparelho
+if(Cloud.hasConfig() && Cloud.getCodigo()){
+  Cloud.connect(Cloud.getCodigo());
+}else if(window.onCloudStatus){
+  window.onCloudStatus(false);
+}
 </script>
 </body>
 </html>
