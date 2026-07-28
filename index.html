@@ -171,6 +171,8 @@
   .sync-state .bolinha{width:9px;height:9px;border-radius:50%;background:var(--txt-soft);flex:0 0 auto}
   .sync-state.on{color:#34d399}
   .sync-state.on .bolinha{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.16)}
+  .sync-state.warn{color:#fbbf24;border-color:#fbbf24}
+  .sync-state.warn .bolinha{background:#fbbf24;box-shadow:0 0 0 4px rgba(251,191,36,.16)}
   .sync-code{
     background:var(--card);border:1px dashed var(--brand);border-radius:13px;padding:15px 10px;
     text-align:center;font-size:27px;font-weight:800;letter-spacing:3px;color:var(--txt);
@@ -691,6 +693,8 @@ document.getElementById("syncOverlay").addEventListener("click",e=>{
 });
 
 /* ===== Sincronização na nuvem — ponte com o módulo Firebase ===== */
+let syncVazio = false;   // conectou, mas a obra na nuvem não tem nada
+
 function openSync(){
   if(!window.Cloud || !window.Cloud.hasConfig()){
     alert("A sincronização ainda não está ligada.\n\nFalta colar a configuração do Firebase no arquivo index.html (procure por COLE_AQUI_A_CONFIG).");
@@ -709,11 +713,15 @@ function renderSync(){
   document.getElementById("syncNoCode").style.display  = cod ? "none"  : "block";
   document.getElementById("syncHasCode").style.display = cod ? "block" : "none";
   document.getElementById("syncCode").textContent = cod || "";
+  const vazio = on && syncVazio;
   const st = document.getElementById("syncState");
-  st.classList.toggle("on", on);
+  st.classList.toggle("on", on && !vazio);
+  st.classList.toggle("warn", vazio);
   document.getElementById("syncStateTxt").textContent =
-    !cod ? "Este celular ainda não está sincronizado"
-         : (on ? "Sincronizado — os dois celulares mostram os mesmos gastos" : "Conectando…");
+    !cod   ? "Este celular ainda não está sincronizado"
+    : !on  ? "Conectando…"
+    : vazio? "Conectado, mas esta obra está vazia — confira se o código é o mesmo do outro celular"
+           : "Sincronizado — os dois celulares mostram os mesmos gastos";
 }
 
 // código curto e fácil de digitar; sem O/0/I/1 para não confundir
@@ -724,10 +732,11 @@ function novoCodigo(){
   for(let i=0;i<8;i++){ s += A[b[i]%A.length]; if(i===3) s += "-"; }
   return s;
 }
-// remove caracteres proibidos no caminho do Firebase e padroniza maiúsculas
+// aceita o código de qualquer jeito: com ou sem tracinho, com espaços, minúsculo
 function normalizaCodigo(v){
-  v = (v||"").trim().replace(/[.#$\[\]\/\s]/g,"");
-  return v.length<=12 ? v.toUpperCase() : v;
+  v = (v||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(v.length===8) v = v.slice(0,4) + "-" + v.slice(4);
+  return v;
 }
 
 function syncCriar(){
@@ -802,6 +811,8 @@ function onCloudData(cloudObj){
     gastos = cloudArr;
     save(); render();
   }
+  syncVazio = (gastos.length === 0);
+  renderSync();
 }
 
 render();
