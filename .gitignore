@@ -1,4 +1,5 @@
-﻿# nao publicar dados pessoais / backups
+﻿# backups pessoais (nao versionar)
+# o snapshot oficial da obra e obra-dados.js (versionado)
 *.json
 backup*
 Nossa Obra*.xls

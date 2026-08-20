@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
 <title>Construindo um Sonho · Controle de Gastos</title>
 <style>
@@ -35,7 +35,9 @@
     min-height:100vh;
     -webkit-font-smoothing:antialiased;
   }
-  .wrap{max-width:880px;margin:0 auto;padding:18px 16px 120px}
+  .wrap{max-width:880px;margin:0 auto;padding:18px 16px 180px}
+  .view{display:none}
+  .view.show{display:block}
 
   /* Cabeçalho */
   header.top{
@@ -56,6 +58,8 @@
     position:relative;overflow:hidden;margin-bottom:18px;
   }
   .hero::after{content:"🏗️";position:absolute;right:-6px;bottom:-14px;font-size:120px;opacity:.12}
+  .hero.prev{background:linear-gradient(135deg,#6d28d9,#0e7490)}
+  .hero.prev::after{content:"📋"}
   .hero .label{font-size:13px;color:#d6fff7;letter-spacing:.3px;text-transform:uppercase;font-weight:600}
   .hero .total{font-size:40px;font-weight:800;margin-top:6px;letter-spacing:-1px}
   .hero .sub{margin-top:8px;color:#c8fff5;font-size:13px}
@@ -75,6 +79,8 @@
   .cat-card .nm{font-size:13px;color:var(--txt-soft);line-height:1.2;font-weight:600}
   .cat-card .vl{font-size:18px;font-weight:800;letter-spacing:-.5px}
   .cat-card .pc{font-size:11px;color:var(--txt-soft)}
+  .bar{height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin-top:auto}
+  .bar>i{display:block;height:100%;background:var(--brand);border-radius:99px}
 
   /* Subcategorias de materiais */
   .sub-wrap{
@@ -114,18 +120,41 @@
     width:30px;height:30px;border-radius:8px;flex:0 0 auto;
   }
   .item .del:hover{background:#3a1d24;color:#ff8a9b}
+  .item .go{
+    background:transparent;border:none;color:var(--brand);font-size:16px;cursor:pointer;
+    width:30px;height:30px;border-radius:8px;flex:0 0 auto;
+  }
+  .item .go:hover{background:rgba(20,184,166,.16)}
 
   .empty{text-align:center;color:var(--txt-soft);padding:40px 20px}
   .empty .big{font-size:46px;margin-bottom:8px}
 
   /* Botão flutuante */
   .fab{
-    position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:40;
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(72px + env(safe-area-inset-bottom));z-index:40;
     background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;border:none;
     padding:15px 26px;border-radius:999px;font-size:16px;font-weight:700;cursor:pointer;
     box-shadow:0 12px 28px rgba(20,184,166,.45);display:flex;align-items:center;gap:8px;
   }
   .fab:active{transform:translateX(-50%) scale(.97)}
+
+  /* Abas */
+  .tabbar{
+    position:fixed;left:0;right:0;bottom:0;z-index:36;
+    display:flex;gap:6px;
+    background:rgba(17,28,48,.94);backdrop-filter:blur(12px);
+    border-top:1px solid var(--line);
+    padding:6px 10px calc(6px + env(safe-area-inset-bottom));
+  }
+  .tabbar button{
+    flex:1;background:none;border:none;color:var(--txt-soft);
+    padding:8px 6px 10px;font-size:12px;font-weight:700;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    font-family:inherit;border-radius:12px;
+  }
+  .tabbar button .e{font-size:20px;line-height:1}
+  .tabbar button.on{color:var(--brand);background:rgba(20,184,166,.12)}
 
   /* Modal */
   .overlay{
@@ -142,6 +171,8 @@
   @media(min-width:560px){.overlay{align-items:center}.sheet{border-radius:24px;border-bottom:1px solid var(--line)}}
   @keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:translateY(0);opacity:1}}
   .sheet h2{margin:2px 2px 16px;font-size:19px}
+  .sheet-hint{margin:-8px 2px 16px;font-size:13px;color:var(--txt-soft);line-height:1.45;display:none}
+  .sheet-hint.show{display:block}
   label.fld{display:block;margin-bottom:14px}
   label.fld .lb{font-size:13px;color:var(--txt-soft);margin-bottom:6px;display:block;font-weight:600}
   input,select{
@@ -202,6 +233,7 @@
     .cat-card .vl{font-size:16px}
     .subs{grid-template-columns:repeat(2,1fr)}
     .hero .total{font-size:34px}
+    #viewOrcamentos .cat-card{min-height:128px}
   }
 </style>
 </head>
@@ -216,53 +248,85 @@
     </div>
   </header>
 
-  <!-- Total geral -->
-  <div class="hero">
-    <div class="label">Total investido na obra</div>
-    <div class="total" id="totalGeral">R$ 0,00</div>
-    <div class="sub" id="totalSub">Nenhum gasto lançado ainda</div>
+  <!-- ===== Aba Gastos ===== -->
+  <div class="view show" id="viewGastos">
+    <div class="hero">
+      <div class="label">Total investido na obra</div>
+      <div class="total" id="totalGeral">R$ 0,00</div>
+      <div class="sub" id="totalSub">Nenhum gasto lançado ainda</div>
+    </div>
+
+    <div class="cards" id="cards"></div>
+
+    <div class="sub-wrap" id="subWrap">
+      <h3>🧱 Materiais por tipo</h3>
+      <div class="subs" id="subs"></div>
+    </div>
+
+    <div class="sec-head">
+      <h2 id="listTitle">Últimos lançamentos</h2>
+      <span class="count" id="listCount"></span>
+    </div>
+    <div class="list" id="list"></div>
   </div>
 
-  <!-- Categorias principais -->
-  <div class="cards" id="cards"></div>
+  <!-- ===== Aba Orçamentos ===== -->
+  <div class="view" id="viewOrcamentos">
+    <div class="hero prev">
+      <div class="label">Ainda previsto</div>
+      <div class="total" id="totalPrevisto">R$ 0,00</div>
+      <div class="sub" id="totalPrevistoSub">Nenhum orçamento ainda</div>
+    </div>
 
-  <!-- Subcategorias (materiais) -->
-  <div class="sub-wrap" id="subWrap">
-    <h3>🧱 Materiais por tipo</h3>
-    <div class="subs" id="subs"></div>
-  </div>
+    <div class="cards" id="cardsOrc"></div>
 
-  <!-- Lista -->
-  <div class="sec-head">
-    <h2 id="listTitle">Últimos lançamentos</h2>
-    <span class="count" id="listCount"></span>
+    <div class="sub-wrap" id="subWrapOrc">
+      <h3>🧱 Materiais previstos por tipo</h3>
+      <div class="subs" id="subsOrc"></div>
+    </div>
+
+    <div class="sec-head">
+      <h2 id="listTitleOrc">Orçamentos</h2>
+      <span class="count" id="listCountOrc"></span>
+    </div>
+    <div class="list" id="listOrc"></div>
   </div>
-  <div class="list" id="list"></div>
 
   <div class="tools">
     <button class="excel" onclick="exportExcel()">📊 Baixar Excel</button>
     <button id="syncBtn" onclick="openSync()">☁️ Sincronizar</button>
     <button onclick="exportData()">💾 Salvar backup</button>
+    <button onclick="exportRepoFile()">📌 Dados do repositório</button>
     <button onclick="document.getElementById('importFile').click()">📂 Importar backup</button>
     <button onclick="clearFilter()" id="clearFilterBtn" style="display:none">✖ Limpar filtro</button>
     <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importData(event)">
   </div>
 </div>
 
-<button class="fab" onclick="openSheet()">➕ Novo gasto</button>
+<button class="fab" id="fab" onclick="onFab()">➕ Novo gasto</button>
+
+<nav class="tabbar">
+  <button type="button" id="tabGastos" class="on" onclick="setAba('gastos')">
+    <span class="e">🧾</span> Gastos
+  </button>
+  <button type="button" id="tabOrcamentos" onclick="setAba('orcamentos')">
+    <span class="e">📋</span> Orçamentos
+  </button>
+</nav>
 
 <!-- Modal de lançamento -->
 <div class="overlay" id="overlay">
   <div class="sheet">
     <h2 id="sheetTitle">Novo gasto</h2>
+    <p class="sheet-hint" id="sheetHint"></p>
 
     <label class="fld">
-      <span class="lb">O que foi?</span>
+      <span class="lb" id="lbDesc">O que foi?</span>
       <input type="text" id="fDesc" placeholder="Ex.: Cimento, ART do engenheiro...">
     </label>
 
     <label class="fld">
-      <span class="lb">Valor (R$)</span>
+      <span class="lb" id="lbValor">Valor (R$)</span>
       <input type="text" id="fValor" inputmode="decimal" placeholder="0,00">
     </label>
 
@@ -277,13 +341,13 @@
     </div>
 
     <label class="fld">
-      <span class="lb">Data</span>
+      <span class="lb" id="lbData">Data</span>
       <input type="date" id="fData">
     </label>
 
     <div class="row-btns">
       <button class="btn ghost" onclick="closeSheet()">Cancelar</button>
-      <button class="btn primary" onclick="saveExpense()">Salvar gasto</button>
+      <button class="btn primary" id="sheetSave" onclick="saveSheet()">Salvar gasto</button>
     </div>
   </div>
 </div>
@@ -301,7 +365,7 @@
     <div id="syncNoCode">
       <p class="sync-hint">
         Crie o código da obra em <b>um</b> dos celulares e digite esse mesmo código no outro.
-        A partir daí, todo gasto lançado ou editado aparece nos dois na hora.
+        A partir daí, gastos e orçamentos lançados ou editados aparecem nos dois na hora.
       </p>
       <button class="btn primary" style="width:100%" onclick="syncCriar()">✨ Criar código desta obra</button>
     </div>
@@ -332,6 +396,7 @@
   </div>
 </div>
 
+<script src="obra-dados.js"></script>
 <script>
 /* ===== Configuração de categorias ===== */
 const CATS = {
@@ -346,27 +411,46 @@ const SUBS = {
   outros:     {nome:"Outros",     icon:"📦", color:"var(--c-outros)"},
 };
 
-const KEY = "nossa_obra_gastos_v1";
-let gastos = load();
-let filter = null;            // categoria filtrada na lista
+const KEY = "nossa_obra_gastos_v1";           // NÃO mudar: gastos atuais ficam aqui
+const KEY_ORC = "nossa_obra_orcamentos_v1";   // orçamentos são outra lista
+let gastos = loadFromRepo(KEY, "gastos");
+let orcamentos = loadFromRepo(KEY_ORC, "orcamentos");
+let aba = "gastos";           // gastos | orcamentos
+let filter = null;            // categoria filtrada na lista de gastos
+let filterOrc = null;         // categoria filtrada na lista de orçamentos
 let formCat = "materiais";    // seleção no modal
 let formSub = "eletrico";
-let editId = null;            // id do lançamento em edição (null = novo)
+let editId = null;            // id do item em edição (null = novo)
+let sheetMode = "gasto";      // gasto | orcamento | converter
+let convertingId = null;      // orçamento sendo lançado como gasto
 
 /* ===== Persistência ===== */
-function load(){
+function normalizeItems(arr){
+  if(!Array.isArray(arr)) return [];
+  arr.forEach(g=>{
+    if(g.ts==null) g.ts = (typeof g.id==="number") ? g.id : 0;
+    if(g.id==null) g.id = crypto.randomUUID();
+    if(g.mts==null) g.mts = g.ts || 0;
+  });
+  return arr;
+}
+function loadList(key){
   try{
-    const arr = JSON.parse(localStorage.getItem(KEY)) || [];
-    // migração: garante ts (ordenação) e id de texto para dados antigos
-    arr.forEach(g=>{
-      if(g.ts==null) g.ts = (typeof g.id==="number") ? g.id : 0;
-      if(g.id==null) g.id = crypto.randomUUID();
-      if(g.mts==null) g.mts = g.ts || 0;
-    });
-    return arr;
+    const arr = JSON.parse(localStorage.getItem(key)) || [];
+    return normalizeItems(arr);
   }catch(e){ return []; }
 }
+/* Se o celular ainda não tem essa chave, usa o snapshot do repositório.
+   Se a chave já existe (mesmo vazia []), não sobrescreve — não reaparece item apagado. */
+function loadFromRepo(key, campo){
+  const raw = localStorage.getItem(key);
+  if(raw != null) return loadList(key);
+  const repo = normalizeItems((window.OBRA_DADOS && window.OBRA_DADOS[campo]) || []);
+  if(repo.length) localStorage.setItem(key, JSON.stringify(repo));
+  return repo;
+}
 function save(){ localStorage.setItem(KEY, JSON.stringify(gastos)); }
+function saveOrcamentos(){ localStorage.setItem(KEY_ORC, JSON.stringify(orcamentos)); }
 
 /* ===== Formatação ===== */
 const fmt = v => "R$ " + (v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -388,18 +472,47 @@ function todayISO(){
   return new Date(d.getTime()-off*60000).toISOString().slice(0,10);
 }
 
+/* ===== Abas ===== */
+function setAba(t){
+  aba = t;
+  render();
+}
+function onFab(){
+  if(aba==="orcamentos") openOrcSheet();
+  else openSheet();
+}
+function soma(arr){ return arr.reduce((s,g)=>s+(g.valor||0),0); }
+
 /* ===== Render ===== */
 function render(){
-  const total = gastos.reduce((s,g)=>s+g.valor,0);
-  document.getElementById("totalGeral").textContent = fmt(total);
-  document.getElementById("totalSub").textContent =
-    gastos.length ? `${gastos.length} lançamento${gastos.length>1?"s":""} registrado${gastos.length>1?"s":""}` : "Nenhum gasto lançado ainda";
+  const isOrc = aba==="orcamentos";
+  document.getElementById("viewGastos").classList.toggle("show", !isOrc);
+  document.getElementById("viewOrcamentos").classList.toggle("show", isOrc);
+  document.getElementById("tabGastos").classList.toggle("on", !isOrc);
+  document.getElementById("tabOrcamentos").classList.toggle("on", isOrc);
+  const fab = document.getElementById("fab");
+  fab.textContent = isOrc ? "➕ Novo orçamento" : "➕ Novo gasto";
+  document.getElementById("clearFilterBtn").style.display = (isOrc ? filterOrc : filter) ? "flex" : "none";
+  renderGastos();
+  renderOrcamentos();
+}
 
-  // Cards categorias
+function renderGastos(){
+  const total = soma(gastos);
+  const previsto = soma(orcamentos);
+  document.getElementById("totalGeral").textContent = fmt(total);
+  let sub = gastos.length
+    ? `${gastos.length} lançamento${gastos.length>1?"s":""} registrado${gastos.length>1?"s":""}`
+    : "Nenhum gasto lançado ainda";
+  if(orcamentos.length){
+    sub += ` · ainda previsto ${fmt(previsto)} · previsão total ${fmt(total+previsto)}`;
+  }
+  document.getElementById("totalSub").textContent = sub;
+
   const cardsEl = document.getElementById("cards");
   cardsEl.innerHTML = "";
   for(const [k,c] of Object.entries(CATS)){
-    const v = gastos.filter(g=>g.cat===k).reduce((s,g)=>s+g.valor,0);
+    const v = soma(gastos.filter(g=>g.cat===k));
     const pc = total>0 ? Math.round(v/total*100) : 0;
     const div = document.createElement("div");
     div.className = "cat-card" + (filter===k?" active":"");
@@ -412,12 +525,11 @@ function render(){
     cardsEl.appendChild(div);
   }
 
-  // Subcategorias materiais
   const subWrap = document.getElementById("subWrap");
   const subsEl = document.getElementById("subs");
   subsEl.innerHTML = "";
   for(const [k,s] of Object.entries(SUBS)){
-    const v = gastos.filter(g=>g.cat==="materiais" && g.sub===k).reduce((a,g)=>a+g.valor,0);
+    const v = soma(gastos.filter(g=>g.cat==="materiais" && g.sub===k));
     const div = document.createElement("div");
     div.className = "sub-card";
     div.innerHTML = `
@@ -428,14 +540,12 @@ function render(){
   }
   subWrap.classList.toggle("show", gastos.some(g=>g.cat==="materiais"));
 
-  // Lista
   const list = document.getElementById("list");
   let arr = gastos.slice().sort((a,b)=> (b.data||"").localeCompare(a.data||"") || (b.ts||0)-(a.ts||0));
   if(filter) arr = arr.filter(g=>g.cat===filter);
 
   document.getElementById("listTitle").textContent = filter ? `${CATS[filter].icon} ${CATS[filter].nome}` : "Últimos lançamentos";
-  document.getElementById("listCount").textContent = arr.length ? fmt(arr.reduce((s,g)=>s+g.valor,0)) : "";
-  document.getElementById("clearFilterBtn").style.display = filter ? "flex" : "none";
+  document.getElementById("listCount").textContent = arr.length ? fmt(soma(arr)) : "";
 
   list.innerHTML = "";
   if(!arr.length){
@@ -443,7 +553,7 @@ function render(){
     return;
   }
   for(const g of arr){
-    const c = CATS[g.cat];
+    const c = CATS[g.cat] || CATS.materiais;
     const s = g.sub ? SUBS[g.sub] : null;
     const icon = s ? s.icon : c.icon;
     const color = s ? s.color : c.color;
@@ -466,27 +576,169 @@ function render(){
     list.appendChild(div);
   }
 }
+
+function renderOrcamentos(){
+  const totalGasto = soma(gastos);
+  const totalPrev = soma(orcamentos);
+  document.getElementById("totalPrevisto").textContent = fmt(totalPrev);
+  document.getElementById("totalPrevistoSub").textContent = orcamentos.length
+    ? `${orcamentos.length} item${orcamentos.length>1?"s":""} · já investido ${fmt(totalGasto)} · previsão total ${fmt(totalGasto+totalPrev)}`
+    : (gastos.length ? `Nenhum orçamento · já investido ${fmt(totalGasto)}` : "Nenhum orçamento ainda");
+
+  const cardsEl = document.getElementById("cardsOrc");
+  cardsEl.innerHTML = "";
+  for(const [k,c] of Object.entries(CATS)){
+    const gastoCat = soma(gastos.filter(g=>g.cat===k));
+    const orcCat = soma(orcamentos.filter(g=>g.cat===k));
+    const prev = gastoCat + orcCat;
+    const pct = prev>0 ? Math.min(100, Math.round(gastoCat/prev*100)) : 0;
+    const div = document.createElement("div");
+    div.className = "cat-card" + (filterOrc===k?" active":"");
+    div.onclick = ()=>toggleFilterOrc(k);
+    div.innerHTML = `
+      <div class="ic" style="background:${c.color}22;color:${c.color}">${c.icon}</div>
+      <div class="nm">${c.nome}</div>
+      <div class="vl">${fmt(orcCat)}</div>
+      <div class="pc">${prev>0 ? `gasto ${fmt(gastoCat)} de ${fmt(prev)}` : "sem previsão"}</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>`;
+    cardsEl.appendChild(div);
+  }
+
+  const subWrap = document.getElementById("subWrapOrc");
+  const subsEl = document.getElementById("subsOrc");
+  subsEl.innerHTML = "";
+  for(const [k,s] of Object.entries(SUBS)){
+    const v = soma(orcamentos.filter(g=>g.cat==="materiais" && g.sub===k));
+    const div = document.createElement("div");
+    div.className = "sub-card";
+    div.innerHTML = `
+      <div class="ic" style="color:${s.color}">${s.icon}</div>
+      <div class="nm">${s.nome}</div>
+      <div class="vl">${fmt(v)}</div>`;
+    subsEl.appendChild(div);
+  }
+  subWrap.classList.toggle("show", orcamentos.some(g=>g.cat==="materiais"));
+
+  const list = document.getElementById("listOrc");
+  let arr = orcamentos.slice().sort((a,b)=> (b.data||"").localeCompare(a.data||"") || (b.ts||0)-(a.ts||0));
+  if(filterOrc) arr = arr.filter(g=>g.cat===filterOrc);
+
+  document.getElementById("listTitleOrc").textContent = filterOrc ? `${CATS[filterOrc].icon} ${CATS[filterOrc].nome}` : "Orçamentos";
+  document.getElementById("listCountOrc").textContent = arr.length ? fmt(soma(arr)) : "";
+
+  list.innerHTML = "";
+  if(!arr.length){
+    list.innerHTML = `<div class="empty"><div class="big">📋</div>${filterOrc?"Nenhum orçamento nesta categoria.":"Toque em <b>Novo orçamento</b> para prever um gasto."}</div>`;
+    return;
+  }
+  for(const g of arr){
+    const c = CATS[g.cat] || CATS.materiais;
+    const s = g.sub ? SUBS[g.sub] : null;
+    const icon = s ? s.icon : c.icon;
+    const color = s ? s.color : c.color;
+    const div = document.createElement("div");
+    div.className = "item";
+    div.title = "Toque para editar";
+    div.onclick = ()=>openOrcSheet(g.id);
+    div.innerHTML = `
+      <div class="dot" style="background:${color}22;color:${color}">${icon}</div>
+      <div class="info">
+        <div class="d">${escapeHtml(g.desc||"(sem descrição)")}</div>
+        <div class="m">
+          <span class="tag" style="color:${c.color}">${c.nome}</span>
+          ${s?`<span class="tag" style="color:${s.color}">${s.nome}</span>`:""}
+          <span>${fmtData(g.data)}</span>
+        </div>
+      </div>
+      <div class="val">${fmt(g.valor)}</div>
+      <button class="go" onclick="event.stopPropagation(); marcarComoGasto('${g.id}')" title="Marcar como gasto">✅</button>
+      <button class="del" onclick="event.stopPropagation(); delOrc('${g.id}')" title="Excluir">🗑️</button>`;
+    list.appendChild(div);
+  }
+}
 function escapeHtml(s){return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
 /* ===== Filtro ===== */
 function toggleFilter(k){ filter = (filter===k)?null:k; render(); }
-function clearFilter(){ filter=null; render(); }
+function toggleFilterOrc(k){ filterOrc = (filterOrc===k)?null:k; render(); }
+function clearFilter(){
+  if(aba==="orcamentos") filterOrc=null;
+  else filter=null;
+  render();
+}
 
 /* ===== Modal ===== */
+function applySheetLabels(mode, item){
+  const hint = document.getElementById("sheetHint");
+  const isOrc = mode==="orcamento";
+  const isConv = mode==="converter";
+  document.getElementById("sheetTitle").textContent =
+    isConv ? "Lançar como gasto"
+    : isOrc ? (item ? "Editar orçamento" : "Novo orçamento")
+    : (item ? "Editar gasto" : "Novo gasto");
+  document.getElementById("lbDesc").textContent = isOrc ? "O que será?" : "O que foi?";
+  document.getElementById("lbValor").textContent = isOrc ? "Valor previsto (R$)" : (isConv ? "Valor pago (R$)" : "Valor (R$)");
+  document.getElementById("lbData").textContent = isOrc ? "Data do orçamento" : "Data";
+  document.getElementById("fDesc").placeholder = isOrc
+    ? "Ex.: Cimento 50 sacos, cotação da loja..."
+    : "Ex.: Cimento, ART do engenheiro...";
+  document.getElementById("sheetSave").textContent =
+    isConv ? "Lançar gasto" : isOrc ? "Salvar orçamento" : "Salvar gasto";
+  hint.textContent = isConv
+    ? "Confira o valor pago. O item sai da previsão e entra nos gastos."
+    : "";
+  hint.classList.toggle("show", isConv);
+}
+
+function fillSheet(item, fallbackCat){
+  document.getElementById("fDesc").value = item ? (item.desc||"") : "";
+  document.getElementById("fValor").value = item
+    ? item.valor.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})
+    : "";
+  document.getElementById("fData").value = item ? (item.data||todayISO()) : todayISO();
+  formCat = item ? item.cat : (fallbackCat || "materiais");
+  formSub = (item && item.sub) ? item.sub : "eletrico";
+  buildChips();
+}
+
 function openSheet(id){
+  sheetMode = "gasto";
+  convertingId = null;
   editId = (typeof id==="string") ? id : null;
   const g = editId ? gastos.find(x=>x.id===editId) : null;
-  document.getElementById("sheetTitle").textContent = g ? "Editar gasto" : "Novo gasto";
-  document.getElementById("fDesc").value = g ? (g.desc||"") : "";
-  document.getElementById("fValor").value = g ? g.valor.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}) : "";
-  document.getElementById("fData").value = g ? (g.data||todayISO()) : todayISO();
-  formCat = g ? g.cat : (filter || "materiais");
-  formSub = (g && g.sub) ? g.sub : "eletrico";
-  buildChips();
+  applySheetLabels("gasto", g);
+  fillSheet(g, filter);
   document.getElementById("overlay").classList.add("show");
   setTimeout(()=>document.getElementById("fDesc").focus(),100);
 }
-function closeSheet(){ document.getElementById("overlay").classList.remove("show"); editId=null; }
+function openOrcSheet(id){
+  sheetMode = "orcamento";
+  convertingId = null;
+  editId = (typeof id==="string") ? id : null;
+  const g = editId ? orcamentos.find(x=>x.id===editId) : null;
+  applySheetLabels("orcamento", g);
+  fillSheet(g, filterOrc);
+  document.getElementById("overlay").classList.add("show");
+  setTimeout(()=>document.getElementById("fDesc").focus(),100);
+}
+function marcarComoGasto(id){
+  const o = orcamentos.find(x=>x.id===id);
+  if(!o) return;
+  sheetMode = "converter";
+  convertingId = id;
+  editId = null;
+  applySheetLabels("converter", o);
+  fillSheet(o, o.cat);
+  document.getElementById("fData").value = todayISO();
+  document.getElementById("overlay").classList.add("show");
+  setTimeout(()=>document.getElementById("fValor").focus(),100);
+}
+function closeSheet(){
+  document.getElementById("overlay").classList.remove("show");
+  editId=null;
+  convertingId=null;
+  sheetMode="gasto";
+}
 
 function buildChips(){
   const catChips = document.getElementById("catChips");
@@ -511,12 +763,22 @@ function buildChips(){
   }
 }
 
-function saveExpense(){
+function readSheet(){
   const desc = document.getElementById("fDesc").value.trim();
   const valor = parseValor(document.getElementById("fValor").value);
   const data = document.getElementById("fData").value || todayISO();
-  if(valor<=0){ alert("Informe um valor maior que zero."); return; }
   const sub = formCat==="materiais" ? formSub : null;
+  return { desc, valor, data, sub };
+}
+
+function saveSheet(){
+  if(sheetMode==="orcamento") saveOrcamento();
+  else saveExpense();
+}
+
+function saveExpense(){
+  const {desc, valor, data, sub} = readSheet();
+  if(valor<=0){ alert("Informe um valor maior que zero."); return; }
   let item = null;
   if(editId){
     const g = gastos.find(x=>x.id===editId);
@@ -527,6 +789,30 @@ function saveExpense(){
   }
   save();
   if(item && window.Cloud && window.Cloud.enabled) window.Cloud.writeItem(item);
+
+  if(convertingId){
+    const oid = convertingId;
+    orcamentos = orcamentos.filter(g=>g.id!==oid);
+    saveOrcamentos();
+    if(window.Cloud && window.Cloud.enabled) window.Cloud.removeOrcamento(oid);
+    aba = "gastos";
+  }
+  closeSheet(); render();
+}
+
+function saveOrcamento(){
+  const {desc, valor, data, sub} = readSheet();
+  if(valor<=0){ alert("Informe um valor maior que zero."); return; }
+  let item = null;
+  if(editId){
+    const g = orcamentos.find(x=>x.id===editId);
+    if(g){ g.desc=desc; g.valor=valor; g.data=data; g.cat=formCat; g.sub=sub; g.mts=Date.now(); item=g; }
+  } else {
+    item = { id: crypto.randomUUID(), ts: Date.now(), mts: Date.now(), desc, valor, data, cat: formCat, sub };
+    orcamentos.push(item);
+  }
+  saveOrcamentos();
+  if(item && window.Cloud && window.Cloud.enabled) window.Cloud.writeOrcamento(item);
   closeSheet(); render();
 }
 
@@ -538,12 +824,32 @@ function del(id){
   render();
 }
 
+function delOrc(id){
+  if(!confirm("Excluir este orçamento?")) return;
+  orcamentos = orcamentos.filter(g=>g.id!==id);
+  saveOrcamentos();
+  if(window.Cloud && window.Cloud.enabled) window.Cloud.removeOrcamento(id);
+  render();
+}
+
 /* ===== Backup ===== */
 function exportData(){
-  const blob = new Blob([JSON.stringify(gastos,null,2)],{type:"application/json"});
+  const payload = { version: 2, gastos, orcamentos };
+  const blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "backup-obra-" + todayISO() + ".json";
+  a.click();
+}
+function exportRepoFile(){
+  const payload = { version: 2, atualizadoEm: todayISO(), gastos, orcamentos };
+  const js = "/* Snapshot oficial dos lançamentos no repositório.\n   NUNCA remover itens daqui. Só acrescentar ou atualizar pelo id. */\nwindow.OBRA_DADOS = "
+    + JSON.stringify(payload, null, 2)
+    + ";\n";
+  const blob = new Blob([js], {type:"text/javascript;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "obra-dados.js";
   a.click();
 }
 function importData(ev){
@@ -553,15 +859,21 @@ function importData(ev){
   r.onload = e=>{
     try{
       const data = JSON.parse(e.target.result);
-      if(!Array.isArray(data)) throw 0;
-      data.forEach(g=>{
-        if(g.ts==null) g.ts = (typeof g.id==="number") ? g.id : 0;
-        if(g.id==null) g.id = crypto.randomUUID();
-        if(g.mts==null) g.mts = g.ts || 0;
-      });
-      if(confirm("Isso vai substituir os gastos atuais pelos do arquivo. Continuar?")){
-        gastos = data; save();
-        if(window.Cloud && window.Cloud.enabled) window.Cloud.replaceAll(gastos);
+      const isOld = Array.isArray(data);
+      const isV2 = data && typeof data==="object" && Array.isArray(data.gastos);
+      if(!isOld && !isV2) throw 0;
+      const novosGastos = normalizeItems(isOld ? data : data.gastos);
+      const novosOrc = isV2 ? normalizeItems(data.orcamentos || []) : null;
+      const msg = isOld
+        ? "Isso vai substituir os gastos atuais pelos do arquivo (orçamentos atuais são mantidos). Continuar?"
+        : "Isso vai substituir os gastos e orçamentos atuais pelos do arquivo. Continuar?";
+      if(confirm(msg)){
+        gastos = novosGastos; save();
+        if(novosOrc){ orcamentos = novosOrc; saveOrcamentos(); }
+        if(window.Cloud && window.Cloud.enabled){
+          window.Cloud.replaceAll(gastos);
+          if(novosOrc) window.Cloud.replaceAllOrcamentos(orcamentos);
+        }
         render();
       }
     }catch(err){ alert("Arquivo inválido."); }
@@ -574,11 +886,14 @@ function importData(ev){
 function xmlEsc(s){return (""+(s??"")).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));}
 
 function exportExcel(){
-  if(!gastos.length){ alert("Nenhum gasto lançado para exportar."); return; }
+  if(!gastos.length && !orcamentos.length){ alert("Nada para exportar ainda."); return; }
 
-  const total = gastos.reduce((s,g)=>s+g.valor,0);
-  const catTotal = k => gastos.filter(g=>g.cat===k).reduce((s,g)=>s+g.valor,0);
-  const subTotal = k => gastos.filter(g=>g.cat==="materiais"&&g.sub===k).reduce((s,g)=>s+g.valor,0);
+  const total = soma(gastos);
+  const totalPrev = soma(orcamentos);
+  const previsao = total + totalPrev;
+  const catTotal = k => soma(gastos.filter(g=>g.cat===k));
+  const catPrev = k => soma(orcamentos.filter(g=>g.cat===k));
+  const subTotal = k => soma(gastos.filter(g=>g.cat==="materiais"&&g.sub===k));
   const totMat = catTotal("materiais");
 
   // célula auxiliar
@@ -592,15 +907,18 @@ function exportExcel(){
   resumo += `<Row ss:Height="30"><Cell ss:StyleID="title"${merge(2)}><Data ss:Type="String">🏠 Construindo um Sonho — Controle de Gastos</Data></Cell></Row>`;
   resumo += `<Row><Cell ss:StyleID="muted"${merge(2)}><Data ss:Type="String">Relatório gerado em ${fmtData(todayISO())}</Data></Cell></Row>`;
   resumo += `<Row/>`;
-  resumo += `<Row ss:Height="26"><Cell ss:StyleID="bigLabel"><Data ss:Type="String">TOTAL GERAL DA OBRA</Data></Cell><Cell ss:StyleID="bigMoney"><Data ss:Type="Number">${total}</Data></Cell></Row>`;
+  resumo += `<Row ss:Height="26"><Cell ss:StyleID="bigLabel"><Data ss:Type="String">TOTAL JÁ INVESTIDO</Data></Cell><Cell ss:StyleID="bigMoney"><Data ss:Type="Number">${total}</Data></Cell></Row>`;
+  resumo += `<Row ss:Height="22">${C("Ainda previsto","cell")}${Cm(totalPrev)}${C("","cell")}${C("","cell")}</Row>`;
+  resumo += `<Row ss:Height="22">${C("Previsão total da obra","totLabel")}${Cm(previsao,"totMoney")}${C("","totLabel")}${C("","totLabel")}</Row>`;
   resumo += `<Row/>`;
   // Gastos por categoria
-  resumo += `<Row><Cell ss:StyleID="hLabel"><Data ss:Type="String">CATEGORIA</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">VALOR</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">% DO TOTAL</Data></Cell></Row>`;
+  resumo += `<Row><Cell ss:StyleID="hLabel"><Data ss:Type="String">CATEGORIA</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">GASTO</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">PREVISTO</Data></Cell><Cell ss:StyleID="hVal"><Data ss:Type="String">PREVISÃO</Data></Cell></Row>`;
   for(const [k,c] of Object.entries(CATS)){
     const v = catTotal(k);
-    resumo += `<Row>${C(c.icon+" "+c.nome,"cell")}${Cm(v)}${C(total>0?(v/total):0,"pct","Number")}</Row>`;
+    const p = catPrev(k);
+    resumo += `<Row>${C(c.icon+" "+c.nome,"cell")}${Cm(v)}${Cm(p)}${Cm(v+p)}</Row>`;
   }
-  resumo += `<Row>${C("TOTAL","totLabel")}${Cm(total,"totMoney")}${C(1,"totPct","Number")}</Row>`;
+  resumo += `<Row>${C("TOTAL","totLabel")}${Cm(total,"totMoney")}${Cm(totalPrev,"totMoney")}${Cm(previsao,"totMoney")}</Row>`;
   resumo += `<Row/>`;
   // Materiais por tipo
   resumo += `<Row><Cell ss:StyleID="hLabelMat"${merge(2)}><Data ss:Type="String">🧱 MATERIAIS POR TIPO</Data></Cell></Row>`;
@@ -621,7 +939,7 @@ function exportExcel(){
         + `<Cell ss:StyleID="theadR"><Data ss:Type="String">VALOR</Data></Cell></Row>`;
   const ordenado = gastos.slice().sort((a,b)=>(a.data||"").localeCompare(b.data||"") || (a.ts||0)-(b.ts||0));
   for(const g of ordenado){
-    const c = CATS[g.cat]; const s = g.sub?SUBS[g.sub]:null;
+    const c = CATS[g.cat] || {icon:"", nome:g.cat||"—"}; const s = g.sub?SUBS[g.sub]:null;
     lanc += `<Row>`
           + Cd(g.data||todayISO())
           + C(c.icon+" "+c.nome,"cell")
@@ -630,6 +948,26 @@ function exportExcel(){
           + Cm(g.valor) + `</Row>`;
   }
   lanc += `<Row>${C("",'totLabel')}${C("",'totLabel')}${C("",'totLabel')}${C("TOTAL GERAL","totLabel")}${Cm(total,"totMoney")}</Row>`;
+
+  /* ---------- Aba ORÇAMENTOS ---------- */
+  let orcs = "";
+  orcs += `<Row ss:Height="24">`
+        + `<Cell ss:StyleID="thead"><Data ss:Type="String">DATA</Data></Cell>`
+        + `<Cell ss:StyleID="thead"><Data ss:Type="String">CATEGORIA</Data></Cell>`
+        + `<Cell ss:StyleID="thead"><Data ss:Type="String">TIPO</Data></Cell>`
+        + `<Cell ss:StyleID="thead"><Data ss:Type="String">DESCRIÇÃO</Data></Cell>`
+        + `<Cell ss:StyleID="theadR"><Data ss:Type="String">PREVISTO</Data></Cell></Row>`;
+  const ordenadoOrc = orcamentos.slice().sort((a,b)=>(a.data||"").localeCompare(b.data||"") || (a.ts||0)-(b.ts||0));
+  for(const g of ordenadoOrc){
+    const c = CATS[g.cat] || CATS.materiais; const s = g.sub?SUBS[g.sub]:null;
+    orcs += `<Row>`
+          + Cd(g.data||todayISO())
+          + C(c.icon+" "+c.nome,"cell")
+          + C(s?(s.icon+" "+s.nome):"—","cell")
+          + C(g.desc||"(sem descrição)","cell")
+          + Cm(g.valor) + `</Row>`;
+  }
+  orcs += `<Row>${C("",'totLabel')}${C("",'totLabel')}${C("",'totLabel')}${C("TOTAL PREVISTO","totLabel")}${Cm(totalPrev,"totMoney")}</Row>`;
 
   /* ---------- Workbook ---------- */
   const xml =
@@ -660,7 +998,7 @@ function exportExcel(){
  </Styles>
  <Worksheet ss:Name="Resumo">
   <Table>
-   <Column ss:Width="220"/><Column ss:Width="120"/><Column ss:Width="120"/>
+   <Column ss:Width="220"/><Column ss:Width="120"/><Column ss:Width="120"/><Column ss:Width="120"/>
    ${resumo}
   </Table>
   <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Portrait"/></PageSetup></WorksheetOptions>
@@ -669,6 +1007,16 @@ function exportExcel(){
   <Table>
    <Column ss:Width="80"/><Column ss:Width="170"/><Column ss:Width="130"/><Column ss:Width="260"/><Column ss:Width="110"/>
    ${lanc}
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane>
+  </WorksheetOptions>
+  <AutoFilter x:Range="R1C1:R1C5" xmlns="urn:schemas-microsoft-com:office:excel"/>
+ </Worksheet>
+ <Worksheet ss:Name="Orçamentos">
+  <Table>
+   <Column ss:Width="80"/><Column ss:Width="170"/><Column ss:Width="130"/><Column ss:Width="260"/><Column ss:Width="110"/>
+   ${orcs}
   </Table>
   <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
    <FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane>
@@ -790,28 +1138,39 @@ function onCloudStatus(connected){
   renderSync();
 }
 
-// chamada pelo módulo a cada atualização vinda da nuvem
-function onCloudData(cloudObj){
-  const cloudArr = cloudObj ? Object.values(cloudObj) : [];
+function mergeCloudList(localArr, cloudObj, firstFlag, writeBack){
+  const cloudArr = cloudObj ? Object.values(cloudObj).filter(g=>g && g.id) : [];
   cloudArr.forEach(g=>{ if(g.mts==null) g.mts = g.ts || 0; });
-  if(window.Cloud && window.Cloud._firstSync){
-    window.Cloud._firstSync = false;
-    // 1ª sincronização: mescla o que existe local com a nuvem (vence o mais recente por mts)
+  if(window.Cloud && window.Cloud[firstFlag]){
+    window.Cloud[firstFlag] = false;
     const map = new Map();
     cloudArr.forEach(g=>map.set(g.id, g));
     const pushBack = [];
-    for(const g of gastos){
+    for(const g of localArr){
       const c = map.get(g.id);
       if(!c || (g.mts||0) > (c.mts||0)){ map.set(g.id, g); pushBack.push(g); }
     }
-    gastos = [...map.values()];
-    save(); render();
-    if(pushBack.length) window.Cloud.writeItems(pushBack);
-  } else {
-    gastos = cloudArr;
-    save(); render();
+    if(pushBack.length && writeBack) writeBack(pushBack);
+    return [...map.values()];
   }
-  syncVazio = (gastos.length === 0);
+  return cloudArr;
+}
+
+// gastos: só escuta obras/{codigo}/itens — orçamentos nunca entram aqui
+function onCloudData(cloudObj){
+  gastos = mergeCloudList(gastos, cloudObj, "_firstSync", arr => window.Cloud.writeItems(arr));
+  save();
+  render();
+  syncVazio = (gastos.length === 0 && orcamentos.length === 0);
+  renderSync();
+}
+
+// orçamentos: obras/{codigo}/orcamentos — lista irmã, não mistura com itens
+function onCloudOrcamentos(cloudObj){
+  orcamentos = mergeCloudList(orcamentos, cloudObj, "_firstSyncOrc", arr => window.Cloud.writeOrcamentos(arr));
+  saveOrcamentos();
+  render();
+  syncVazio = (gastos.length === 0 && orcamentos.length === 0);
   renderSync();
 }
 
@@ -834,11 +1193,12 @@ const firebaseConfig = {
 };
 
 const KEY_COD = "nossa_obra_codigo_v1";
-let app=null, db=null, codigo=null, off=null;
+let app=null, db=null, codigo=null, off=null, offOrc=null;
 
 const Cloud = {
   enabled:false,
   _firstSync:false,
+  _firstSyncOrc:false,
   hasConfig(){ return !!(firebaseConfig.apiKey && firebaseConfig.databaseURL); },
   getCodigo(){ return localStorage.getItem(KEY_COD) || null; },
   setCodigo(c){ codigo=c; localStorage.setItem(KEY_COD, c); },
@@ -848,7 +1208,9 @@ const Cloud = {
     if(!codigo) return;
     if(!app){ app = initializeApp(firebaseConfig); db = getDatabase(app); }
     if(off){ off(); off=null; }
+    if(offOrc){ offOrc(); offOrc=null; }
     this._firstSync = true;
+    this._firstSyncOrc = true;
     const r = ref(db, `obras/${codigo}/itens`);
     off = onValue(r, snap=>{
       this.enabled = true;
@@ -859,9 +1221,16 @@ const Cloud = {
       this.enabled = false;
       if(window.onCloudStatus) window.onCloudStatus(false);
     });
+    const rOrc = ref(db, `obras/${codigo}/orcamentos`);
+    offOrc = onValue(rOrc, snap=>{
+      if(window.onCloudOrcamentos) window.onCloudOrcamentos(snap.val());
+    }, err=>{
+      console.error("Firebase orçamentos:", err);
+    });
   },
   disconnect(){
     if(off){ off(); off=null; }
+    if(offOrc){ offOrc(); offOrc=null; }
     this.enabled=false; codigo=null;
     localStorage.removeItem(KEY_COD);
     if(window.onCloudStatus) window.onCloudStatus(false);
@@ -869,7 +1238,11 @@ const Cloud = {
   writeItem(item){ if(db&&codigo) set(ref(db, `obras/${codigo}/itens/${item.id}`), item); },
   removeItem(id){ if(db&&codigo) remove(ref(db, `obras/${codigo}/itens/${id}`)); },
   writeItems(arr){ if(!(db&&codigo)) return; const u={}; arr.forEach(g=>u[g.id]=g); update(ref(db, `obras/${codigo}/itens`), u); },
-  replaceAll(arr){ if(!(db&&codigo)) return; const o={}; arr.forEach(g=>o[g.id]=g); set(ref(db, `obras/${codigo}/itens`), o); }
+  replaceAll(arr){ if(!(db&&codigo)) return; const o={}; arr.forEach(g=>o[g.id]=g); set(ref(db, `obras/${codigo}/itens`), o); },
+  writeOrcamento(item){ if(db&&codigo) set(ref(db, `obras/${codigo}/orcamentos/${item.id}`), item); },
+  removeOrcamento(id){ if(db&&codigo) remove(ref(db, `obras/${codigo}/orcamentos/${id}`)); },
+  writeOrcamentos(arr){ if(!(db&&codigo)) return; const u={}; arr.forEach(g=>u[g.id]=g); update(ref(db, `obras/${codigo}/orcamentos`), u); },
+  replaceAllOrcamentos(arr){ if(!(db&&codigo)) return; const o={}; arr.forEach(g=>o[g.id]=g); set(ref(db, `obras/${codigo}/orcamentos`), o); }
 };
 window.Cloud = Cloud;
 
